@@ -140,12 +140,12 @@
   @media (prefers-reduced-motion: reduce){ .tools.pulse{animation:none;} .tool.need{animation:none;} *{transition:none !important;} }
 
   /* ===== instruction card over the stage, left side, clear of the glass ===== */
-  .guide{position:absolute;top:12px;left:12px;z-index:5;max-width:254px;line-height:1.35;
+  .guide{position:absolute;top:10px;left:10px;z-index:5;max-width:196px;line-height:1.3;
     background:rgba(10,14,18,.88);color:#eef4f8;border:1px solid rgba(255,255,255,.16);
-    border-radius:14px;padding:12px 14px;box-shadow:0 10px 26px rgba(0,0,0,.35);}
-  .guide-step{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#c8f169;margin-bottom:2px;}
-  .guide-title{font-family:"Barlow Condensed",sans-serif;font-size:21px;text-transform:uppercase;line-height:1;color:#fff;margin-bottom:4px;}
-  .guide .instruction{margin:0;font-size:14px;line-height:1.4;color:#c9d5df;max-width:none;}
+    border-radius:12px;padding:9px 11px;box-shadow:0 10px 26px rgba(0,0,0,.35);}
+  .guide-step{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#c8f169;margin-bottom:1px;}
+  .guide-title{font-family:"Barlow Condensed",sans-serif;font-size:17px;text-transform:uppercase;line-height:1;color:#fff;margin-bottom:3px;}
+  .guide .instruction{margin:0;font-size:12.5px;line-height:1.32;color:#c9d5df;max-width:none;}
   .guide .instruction strong{color:#fff;}
 
   /* ===== tool tray — pinned in a bar at the bottom of the screen, over
@@ -641,7 +641,9 @@ function initStep(){
   if(id==='heat'){
     S.wrinkles=[];
     var hb=winBounds(), hw=hb.maxX-hb.minX;
-    var nb=Math.max(6,Math.round(hw/36)), nt=Math.max(4,Math.round(hw/52)), hi;
+    /* Fewer fingers than before — a stage that drags loses the player.
+       ~9 along the bottom, ~5 along the top on a wide pane. */
+    var nb=Math.min(10,Math.max(5,Math.round(hw/88))), nt=Math.min(6,Math.max(3,Math.round(hw/135))), hi;
     for(hi=0;hi<nb;hi++) S.wrinkles.push({x:hb.minX+(hi+.5)*hw/nb+rnd(-6,6), y:hb.maxY-2, len:rnd(50,104), dir:-1, a:1, ph:rnd(0,6)});
     for(hi=0;hi<nt;hi++) S.wrinkles.push({x:hb.minX+(hi+.5)*hw/nt+rnd(-6,6), y:hb.minY+2, len:rnd(36,78), dir:1, a:1, ph:rnd(0,6)});
   }
@@ -911,12 +913,13 @@ cv.addEventListener('pointerdown',function(e){
   pointer.down=true;
   try{ cv.setPointerCapture(e.pointerId); }catch(err){}
   applyAt(p.x,p.y,0,0);
+  checkDone();
 });
 cv.addEventListener('pointermove',function(e){
   var p=canvasPos(e), px=pointer.x, py=pointer.y;
   pointer.x=p.x; pointer.y=p.y; pointer.seen=true;
   pointer.speed=Math.hypot(p.x-px,p.y-py);
-  if(pointer.speed>5) pointer.stillSince=performance.now();
+  if(pointer.speed>2) pointer.stillSince=performance.now();
   if(pointer.speed>6) pointer.aim=Math.atan2(p.y-py,p.x-px);
   if(!pointer.down || stepIndex>=STEPS.length || transitioning) return;
   drag(px,py,p.x,p.y);
@@ -999,8 +1002,13 @@ function applyAt(x,y,dx,dy){
   if(id==='heat'){
     snd.heat();
     S.wrinkles.forEach(function(w){
+      if(w.a<=0) return;
       var midY=w.y+w.dir*w.len/2;
-      if(Math.hypot(x-w.x,y-midY)<76) w.a=Math.max(0,w.a-.045);
+      var dw=Math.hypot(x-w.x,y-midY);
+      /* Wide, fast shrink: a few real passes lay a finger down, and heat
+         bleeding sideways softens the neighbours a little too. */
+      if(dw<105) w.a=Math.max(0,w.a-.16);
+      else if(dw<150) w.a=Math.max(0,w.a-.05);
     });
     if(Math.random()<.7) particles.push({x:x+rnd(-30,30),y:y+rnd(-8,18),vx:rnd(-.4,.4),vy:rnd(-1.8,-.7),r:rnd(2,5),life:.65,decay:.035,heat:true});
   }
@@ -1055,10 +1063,10 @@ function applyAt(x,y,dx,dy){
       var ux=dx/sp, uy=dy/sp;
       S.bubbles.forEach(function(b){
         var d=Math.hypot(x-b.x,y-b.y);
-        if(d<82+b.r){
+        if(d<95+b.r){
           var edge=nearestEdge(b.x,b.y);
           var ex=(edge.x-b.x)/(edge.d||1), ey=(edge.y-b.y)/(edge.d||1);
-          var push=clamp(sp*.30,1.6,13)*(1-d/(120+b.r)+.45);
+          var push=clamp(sp*.45,2.2,16)*(1-d/(130+b.r)+.45);
           b.vx += (ux*.76+ex*.30)*push;
           b.vy += (uy*.76+ey*.30)*push;
           b.squash=Math.min(1,b.squash+.5);
@@ -1076,7 +1084,8 @@ function checkDone(){
   else if(id==='squeegeeOut' && p>=.98) completeStep('Clean and dry. Spray, scrub, squeegee — outside done. Now get your film.');
   else if(id==='squeegeeIn' && p>=.98) completeStep('Inside clean and dry. Spray, scrub, squeegee — ready to shrink and install.');
   else if(id==='cut' && S.idx>=S.pts.length) completeStep(cutMode==='double' ? 'One cut, two windows. That’s the money move.' : 'Cut clean all the way around.', cutMode==='double'?100:0);
-  else if(id==='heat' && p>=.97) completeStep((level===3||level===4) ? 'Shrunk flat — every finger laid down into the curve. Now cut it.' : 'Shrunk flat — the film fits the curve now.');
+  else if(id==='heat' && (p>=.90 || (S.wrinkles && S.wrinkles.every(function(w){ return w.a<=.12; })))) completeStep((level===3||level===4) ? 'Shrunk flat — every finger laid down into the curve. Now cut it.' : 'Shrunk flat — the film fits the curve now.');
+  else if(id==='bubbles' && S.bubbles && S.bubbles.length===0) completeStep('Every bubble out. Look at that glass.',250);
   else if(id==='anchor' && p>=1) completeStep('Anchored. The film is locked — now shrink the fingers into that line.');
   else if(id==='edge' && p>=.97) completeStep('Edges pressed all the way around the border.', 200);
   else if(id==='tuck' && p>=1) completeStep('Tucked under the gasket end to end.');
@@ -1102,7 +1111,9 @@ function update(dt){
     if(nv-lastVibe>130){ lastVibe=nv; if(navigator.vibrate) navigator.vibrate(14); }
   } else stageEl.classList.remove('buzz');
   if(stepIndex<STEPS.length && step().id==='heat' && pointer.down && !transitioning){
-    if(performance.now()-pointer.stillSince>900){
+    /* Only a truly parked gun burns film — slow, careful passes are fine.
+       1.6s dead-still is the line, not a slow drag. */
+    if(performance.now()-pointer.stillSince>1600){
       pointer.down=false;
       wrong('You parked the heat gun and burned the film. New piece — keep it moving this time.');
     }
@@ -1114,7 +1125,9 @@ function update(dt){
       b.vx*=Math.pow(.90,dt); b.vy*=Math.pow(.90,dt);
       b.squash=Math.max(0,b.squash-.06*dt); b.wob+=.14*dt;
       var edge=nearestEdge(b.x,b.y), sp=Math.hypot(b.vx,b.vy);
-      if(!inWin(b.x,b.y) || (edge.d<9 && sp>1.1)){
+      /* A bubble is gone the moment it reaches the edge — no speed gate.
+         Slow pushes used to strand bubbles on the line forever. */
+      if(!inWin(b.x,b.y) || edge.d<b.r*.9 || (edge.d<16 && sp>0.35)){
         S.bubbles.splice(i,1); S.out++;
         var now=performance.now();
         combo = (now-lastPopAt<950) ? combo+1 : 1; lastPopAt=now;
